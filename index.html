@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>EduBot — AI Study Assistant</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800;900&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+    :root{--g:#22c55e;--gd:#16a34a;--bg:#060a06;--bg2:#0d150d;--surface:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.07);--text:#e8e8e8;--muted:rgba(255,255,255,0.45)}
+    html,body{height:100%;overflow:hidden}
+    body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;display:flex;flex-direction:column}
+
+    /* ONBOARDING */
+    #onboarding{position:fixed;inset:0;background:linear-gradient(135deg,#060a06,#0d150d);display:flex;align-items:center;justify-content:center;padding:20px;z-index:100}
+    .ob-card{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:28px}
+    .ob-progress{display:flex;gap:6px;margin-bottom:24px}
+    .ob-bar{flex:1;height:3px;border-radius:10px;background:rgba(255,255,255,0.1);transition:background 0.3s}
+    .ob-bar.active{background:var(--g)}
+    .ob-title{font-family:'Syne',sans-serif;font-weight:900;font-size:22px;color:#fff;margin-bottom:8px}
+    .ob-sub{font-size:13px;color:var(--muted);margin-bottom:22px;line-height:1.6}
+    label.lbl{font-size:11px;color:rgba(255,255,255,0.4);font-weight:700;display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:1px}
+    input,select{width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:11px 14px;color:#e8e8e8;font-size:14px;font-family:'DM Sans',sans-serif;outline:none;margin-bottom:12px}
+    select option{background:#0d150d;color:#e8e8e8}
+    input::placeholder{color:rgba(255,255,255,0.25)}
+
+    /* BUTTONS */
+    .btn-g{background:linear-gradient(135deg,var(--g),var(--gd));color:#fff;border:none;border-radius:30px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;padding:13px 0;width:100%;font-size:15px;margin-top:10px;box-shadow:0 0 20px rgba(34,197,94,0.2)}
+    .btn-o{background:rgba(255,255,255,0.04);color:rgba(255,255,255,0.6);border:1px solid rgba(255,255,255,0.1);border-radius:30px;cursor:pointer;font-family:'DM Sans',sans-serif;padding:11px 0;font-size:14px}
+
+    /* MAIN APP */
+    #app{display:none;flex-direction:column;height:100vh}
+    #app.show{display:flex}
+
+    /* HEADER */
+    header{padding:11px 14px;border-bottom:1px solid var(--border);background:rgba(6,10,6,0.95);display:flex;align-items:center;gap:9px;flex-shrink:0}
+    .logo-icon{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--g),var(--gd));display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 14px rgba(34,197,94,0.3);flex-shrink:0}
+    .logo-text{flex:1;min-width:0}
+    .logo-name{font-family:'Syne',sans-serif;font-weight:900;font-size:15px;color:#fff;line-height:1}
+    .logo-sub{font-size:10px;color:var(--g);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .pidgin-btn{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:5px 9px;color:rgba(255,255,255,0.45);font-size:11px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;flex-shrink:0}
+    .pidgin-btn.on{background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.35);color:var(--g)}
+    .icon-btn{background:transparent;border:none;cursor:pointer;font-size:17px;padding:4px;color:rgba(255,255,255,0.45)}
+    .icon-btn.on{color:var(--g)}
+    .avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--g),var(--gd));border:none;cursor:pointer;font-size:13px;color:#fff;font-family:'Syne',sans-serif;font-weight:900;flex-shrink:0}
+
+    /* STATS */
+    #stats-bar{display:none;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);overflow-x:auto;background:rgba(0,0,0,0.2);flex-shrink:0;scrollbar-width:none}
+    #stats-bar.show{display:flex}
+    .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px 14px;flex-shrink:0;text-align:center;min-width:90px}
+    .stat-val{font-family:'Syne',sans-serif;font-weight:900;font-size:18px;color:var(--g);line-height:1.1}
+    .stat-lbl{font-size:10px;color:rgba(255,255,255,0.3);margin-top:2px}
+
+    /* TABS */
+    #tabs{display:flex;gap:6px;padding:9px 14px;overflow-x:auto;border-bottom:1px solid rgba(255,255,255,0.05);flex-shrink:0;scrollbar-width:none}
+    .tab{display:flex;align-items:center;gap:5px;padding:6px 12px;border-radius:30px;border:1px solid rgba(255,255,255,0.07);background:rgba(255,255,255,0.03);color:rgba(255,255,255,0.4);font-size:12px;font-weight:400;cursor:pointer;white-space:nowrap;font-family:'DM Sans',sans-serif;transition:all 0.2s}
+    .tab.active{border-color:rgba(34,197,94,0.5);background:rgba(34,197,94,0.1);color:var(--g);font-weight:700}
+
+    /* MESSAGES */
+    #messages{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.07) transparent}
+    .msg-row{display:flex;align-items:flex-end;gap:7px}
+    .msg-row.user{justify-content:flex-end}
+    .bot-icon{width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,var(--g),var(--gd));display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+    .bubble{max-width:78%;padding:10px 13px;font-size:14px;line-height:1.6}
+    .bubble.bot{border-radius:15px 15px 15px 3px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);color:#ddd}
+    .bubble.user{border-radius:15px 15px 3px 15px;background:linear-gradient(135deg,var(--g),var(--gd));color:#fff}
+    .typing{display:flex;gap:4px;align-items:center;padding:10px 14px}
+    .dot{width:5px;height:5px;border-radius:50%;background:var(--g);animation:bounce 1.2s infinite}
+    .dot:nth-child(2){animation-delay:0.2s}
+    .dot:nth-child(3){animation-delay:0.4s}
+
+    /* PAST QUESTIONS */
+    #pastq-screen{display:none;flex:1;overflow-y:auto;padding:14px;flex-direction:column;gap:10px}
+    #pastq-screen.show{display:flex}
+    .chip{padding:5px 12px;border-radius:20px;font-size:12px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);color:rgba(255,255,255,0.55)}
+    .chip.active{background:rgba(34,197,94,0.12);border-color:rgba(34,197,94,0.4);color:var(--g)}
+    .pq-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;cursor:pointer}
+    .pq-course{font-size:11px;color:var(--g);font-weight:700;margin-bottom:5px}
+    .pq-q{font-size:14px;color:#e0e0e0;line-height:1.55}
+    .pq-answer{margin-top:10px;padding:12px;background:rgba(34,197,94,0.07);border-radius:10px;border:1px solid rgba(34,197,94,0.2);display:none}
+    .pq-answer.show{display:block}
+    .pq-ans-lbl{font-size:11px;color:var(--g);font-weight:700;margin-bottom:4px}
+    .pq-ans-txt{font-size:13px;color:rgba(255,255,255,0.8);line-height:1.65}
+
+    /* INPUT */
+    #input-area{padding:9px 12px 18px;border-top:1px solid var(--border);background:rgba(0,0,0,0.45);flex-shrink:0}
+    .input-box{display:flex;gap:7px;align-items:flex-end;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.09);border-radius:14px;padding:7px 9px}
+    #voice-btn{background:transparent;border:none;cursor:pointer;font-size:18px;color:rgba(255,255,255,0.35);padding:2px 4px;flex-shrink:0}
+    #voice-btn.listening{color:var(--g);animation:pulse 1s infinite}
+    #msg-input{flex:1;background:transparent;border:none;outline:none;color:#e8e8e8;font-size:14px;line-height:1.5;resize:none;font-family:'DM Sans',sans-serif;overflow-y:hidden;max-height:120px}
+    #msg-input::placeholder{color:rgba(255,255,255,0.2)}
+    #send-btn{width:33px;height:33px;border-radius:9px;border:none;background:rgba(255,255,255,0.07);color:rgba(255,255,255,0.2);cursor:not-allowed;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;transition:all 0.2s}
+    #send-btn.active{background:linear-gradient(135deg,var(--g),var(--gd));color:#fff;cursor:pointer;box-shadow:0 0 12px rgba(34,197,94,0.3)}
+    .input-hint{text-align:center;font-size:10px;color:rgba(255,255,255,0.15);margin-top:5px}
+
+    /* PROFILE MODAL */
+    #profile-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:200;align-items:center;justify-content:center;padding:20px}
+    #profile-modal.show{display:flex}
+    .modal-card{background:#0d150d;border:1px solid rgba(255,255,255,0.1);border-radius:22px;padding:26px;width:100%;max-width:360px}
+    .modal-title{font-family:'Syne',sans-serif;font-weight:800;font-size:18px;color:#fff;margin-bottom:18px}
+    .modal-btns{display:flex;gap:10px;margin-top:18px}
+
+    @keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  </style>
+</head>
+<body>
+
+<!-- ONBOARDING -->
+<div id="onboarding">
+  <div class="ob-card">
+    <div class="ob-progress">
+      <div class="ob-bar active" id="bar0"></div>
+      <div class="ob-bar" id="bar1"></div>
+      <div class="ob-bar" id="bar2"></div>
+      <div class="ob-bar" id="bar3"></div>
+    </div>
+
+    <!-- Step 0 -->
+    <div id="ob-step-0">
+      <div class="ob-title">Welcome to EduBot 🎓</div>
+      <div class="ob-sub">Your personal AI study assistant for Nigerian university students</div>
+      <label class="lbl">What's your name?</label>
+      <input id="ob-name" type="text" placeholder="e.g. Amaka"/>
+      <button class="btn-g" onclick="obNext(0)">Continue →</button>
+    </div>
+
+    <!-- Step 1 -->
+    <div id="ob-step-1" style="display:none">
+      <div class="ob-title">Your University 🏛️</div>
+      <div class="ob-sub">So EduBot can give you relevant answers</div>
+      <label class="lbl">Select your university</label>
+      <select id="ob-uni">
+        <option value="">-- Select --</option>
+        <option>UNILAG</option><option>UI</option><option>ABU Zaria</option>
+        <option>OAU</option><option>UNIBEN</option><option>UNIPORT</option>
+        <option>UNIJOS</option><option>UNN</option><option>BUK</option><option>FUTO</option>
+      </select>
+      <button class="btn-g" onclick="obNext(1)">Continue →</button>
+    </div>
+
+    <!-- Step 2 -->
+    <div id="ob-step-2" style="display:none">
+      <div class="ob-title">Your Faculty 📖</div>
+      <div class="ob-sub">EduBot will tailor answers to your curriculum</div>
+      <label class="lbl">Faculty</label>
+      <select id="ob-faculty">
+        <option value="">-- Select --</option>
+        <option>Engineering</option><option>Medicine</option><option>Law</option>
+        <option>Sciences</option><option>Social Sciences</option><option>Business</option><option>Arts</option>
+      </select>
+      <label class="lbl">Level</label>
+      <select id="ob-level">
+        <option>100 Level</option><option>200 Level</option><option>300 Level</option>
+        <option>400 Level</option><option>500 Level</option><option>Postgraduate</option>
+      </select>
+      <button class="btn-g" onclick="obNext(2)">Continue →</button>
+    </div>
+
+    <!-- Step 3 -->
+    <div id="ob-step-3" style="display:none">
+      <div class="ob-title" id="ob-final-title">You're ready! 🚀</div>
+      <div class="ob-sub">EduBot is set up and ready to help you study smarter and pass your exams!</div>
+      <div style="text-align:center;padding:10px 0">
+        <div style="font-size:60px;margin-bottom:16px">🎓</div>
+        <div id="ob-summary" style="font-size:14px;color:rgba(255,255,255,0.5);line-height:2"></div>
+      </div>
+      <button class="btn-g" onclick="startApp()">Start Studying! 🚀</button>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE MODAL -->
+<div id="profile-modal">
+  <div class="modal-card">
+    <div class="modal-title">Edit Profile</div>
+    <label class="lbl">Name</label>
+    <input id="p-name" type="text"/>
+    <label class="lbl">University</label>
+    <select id="p-uni">
+      <option>UNILAG</option><option>UI</option><option>ABU Zaria</option>
+      <option>OAU</option><option>UNIBEN</option><option>UNIPORT</option>
+      <option>UNIJOS</option><option>UNN</option><option>BUK</option><option>FUTO</option>
+    </select>
+    <label class="lbl">Faculty</label>
+    <select id="p-faculty">
+      <option>Engineering</option><option>Medicine</option><option>Law</option>
+      <option>Sciences</option><option>Social Sciences</option><option>Business</option><option>Arts</option>
+    </select>
+    <label class="lbl">Level</label>
+    <select id="p-level">
+      <option>100 Level</option><option>200 Level</option><option>300 Level</option>
+      <option>400 Level</option><option>500 Level</option><option>Postgraduate</option>
+    </select>
+    <div class="modal-btns">
+      <button class="btn-o" style="flex:1" onclick="closeProfile()">Cancel</button>
+      <button class="btn-g" style="flex:1;margin-top:0" onclick="saveProfile()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-icon">🎓</div>
+    <div class="logo-text">
+      <div class="logo-name">EduBot</div>
+      <div class="logo-sub" id="header-sub">All Universities · All Faculties</div>
+    </div>
+    <button class="pidgin-btn" id="pidgin-btn" onclick="togglePidgin()">🇳🇬 Pidgin</button>
+    <button class="icon-btn" id="stats-btn" onclick="toggleStats()">📊</button>
+    <button class="avatar" id="avatar-btn" onclick="openProfile()">👤</button>
+  </header>
+
+  <!-- STATS BAR -->
+  <div id="stats-bar">
+    <div class="stat-card"><div style="font-size:16px">💬</div><div class="stat-val" id="s-questions">0</div><div class="stat-lbl">Questions</div></div>
+    <div class="stat-card"><div style="font-size:16px">🎯</div><div class="stat-val" id="s-quizzes">0</div><div class="stat-lbl">Quizzes</div></div>
+    <div class="stat-card"><div style="font-size:16px">📄</div><div class="stat-val" id="s-summaries">0</div><div class="stat-lbl">Summaries</div></div>
+    <div class="stat-card"><div style="font-size:16px">🔥</div><div class="stat-val" id="s-streak">1d</div><div class="stat-lbl">Streak</div></div>
+  </div>
+
+  <!-- TABS -->
+  <div id="tabs">
+    <button class="tab active" onclick="switchTab('chat')" id="tab-chat">💬 Ask Anything</button>
+    <button class="tab" onclick="switchTab('quiz')" id="tab-quiz">🎯 Quiz Me</button>
+    <button class="tab" onclick="switchTab('summarize')" id="tab-summarize">📄 Summarize</button>
+    <button class="tab" onclick="switchTab('planner')" id="tab-planner">📅 Planner</button>
+    <button class="tab" onclick="switchTab('pastq')" id="tab-pastq">📚 Past Questions</button>
+  </div>
+
+  <!-- MESSAGES -->
+  <div id="messages"></div>
+
+  <!-- PAST QUESTIONS -->
+  <div id="pastq-screen">
+    <input type="text" id="pq-search" placeholder="🔍 Search by course or topic..." oninput="filterPQ()" style="margin-bottom:8px"/>
+    <div id="pq-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
+    <div id="pq-list"></div>
+  </div>
+
+  <!-- INPUT -->
+  <div id="input-area">
+    <div class="input-box">
+      <button id="voice-btn" onclick="startVoice()" title="Voice input">🎤</button>
+      <textarea id="msg-input" rows="1" placeholder="Ask anything about your courses..." oninput="onInput()" onkeydown="onKey(event)"></textarea>
+      <button id="send-btn" onclick="sendMessage()">↑</button>
+    </div>
+    <div class="input-hint" id="input-hint">Enter to send · 🎤 for voice input</div>
+  </div>
+
+</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const GROQ_KEY = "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";
+
+const PAST_QUESTIONS = [
+  {course:"Contract Law", q:"What are the essential elements of a valid contract?", a:"Offer, Acceptance, Consideration, Intention to create legal relations, and Capacity."},
+  {course:"Organic Chemistry", q:"What is the difference between SN1 and SN2 reactions?", a:"SN1 is a two-step reaction with a carbocation intermediate, favoured by tertiary substrates. SN2 is a one-step concerted mechanism, favoured by primary substrates with strong nucleophiles."},
+  {course:"Thermodynamics", q:"State the first law of thermodynamics.", a:"Energy cannot be created or destroyed, only converted from one form to another. ΔU = Q - W"},
+  {course:"Cell Biology", q:"What is the function of the mitochondria?", a:"The mitochondria is the powerhouse of the cell — it produces ATP through cellular respiration."},
+  {course:"Economics", q:"Explain the concept of price elasticity of demand.", a:"PED measures how quantity demanded changes when price changes. PED = % change in quantity demanded ÷ % change in price."},
+  {course:"Constitutional Law", q:"What is the doctrine of separation of powers?", a:"It divides government into three branches: Legislature (makes laws), Executive (implements laws), and Judiciary (interprets laws)."},
+  {course:"Anatomy", q:"Name the four chambers of the heart.", a:"Right Atrium, Right Ventricle, Left Atrium, Left Ventricle."},
+  {course:"Calculus", q:"What is the derivative of sin(x)?", a:"The derivative of sin(x) is cos(x)."},
+  {course:"Pharmacology", q:"What is the difference between agonist and antagonist?", a:"An agonist binds to a receptor and activates it. An antagonist binds to a receptor and blocks it."},
+  {course:"Genetics", q:"What is Mendel's law of segregation?", a:"Each organism carries two alleles for each trait. These separate during gamete formation so each gamete carries only one allele."},
+];
+
+const FACULTY_COURSES = {
+  "Engineering":["Thermodynamics","Fluid Mechanics","Engineering Maths","Circuit Analysis"],
+  "Medicine":["Anatomy","Physiology","Biochemistry","Pharmacology"],
+  "Law":["Constitutional Law","Contract Law","Criminal Law","Tort Law"],
+  "Sciences":["Organic Chemistry","Cell Biology","Genetics","Calculus"],
+  "Social Sciences":["Economics","Sociology","Political Science","Psychology"],
+  "Business":["Accounting","Marketing","Business Law","Finance"],
+  "Arts":["Literature","Linguistics","Philosophy","Religious Studies"],
+};
+
+const WELCOME = {
+  chat:"Hello! 👋 I'm EduBot, your personal AI study assistant. Ask me anything about your courses — I'm here 24/7!",
+  quiz:"Quiz time! 🎯 Tell me a topic and I'll generate practice questions to test your knowledge.",
+  summarize:"Paste your lecture notes below 📄 and I'll turn them into a clean exam-ready summary.",
+  planner:"Let's build your study plan! 📅 Tell me your courses and exam dates and I'll create a schedule.",
+};
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let profile = JSON.parse(localStorage.getItem("eb_profile") || "{}");
+let stats = JSON.parse(localStorage.getItem("eb_stats") || '{"questions":0,"quizzes":0,"summaries":0,"streak":1}');
+let convs = {chat:[],quiz:[],summarize:[],planner:[]};
+let currentTab = "chat";
+let pidgin = false;
+let loading = false;
+let obStep = 0;
+
+// load saved convs
+["chat","quiz","summarize","planner"].forEach(f => {
+  const saved = localStorage.getItem("eb_conv_" + f);
+  convs[f] = saved ? JSON.parse(saved) : [{role:"assistant", content:WELCOME[f]}];
+});
+
+// ── ONBOARDING ───────────────────────────────────────────────────────────────
+function obNext(step) {
+  if(step === 0) {
+    const name = document.getElementById("ob-name").value.trim();
+    profile.name = name || "Scholar";
+  } else if(step === 1) {
+    profile.university = document.getElementById("ob-uni").value || "UNILAG";
+  } else if(step === 2) {
+    profile.faculty = document.getElementById("ob-faculty").value || "Sciences";
+    profile.level = document.getElementById("ob-level").value || "100 Level";
+  }
+  document.getElementById("ob-step-" + step).style.display = "none";
+  document.getElementById("ob-step-" + (step+1)).style.display = "block";
+  document.getElementById("bar" + (step+1)).classList.add("active");
+
+  if(step === 2) {
+    document.getElementById("ob-final-title").textContent = "You're ready, " + profile.name + "! 🚀";
+    document.getElementById("ob-summary").innerHTML = "🏛️ " + profile.university + "<br/>📖 " + profile.faculty + " · " + profile.level;
+  }
+}
+
+function startApp() {
+  localStorage.setItem("eb_profile", JSON.stringify(profile));
+  document.getElementById("onboarding").style.display = "none";
+  document.getElementById("app").classList.add("show");
+  updateHeader();
+  renderStats();
+  renderMessages();
+}
+
+// check if already onboarded
+if(profile.name) {
+  document.getElementById("onboarding").style.display = "none";
+  document.getElementById("app").classList.add("show");
+  updateHeader();
+  renderStats();
+  renderMessages();
+}
+
+// ── PROFILE ──────────────────────────────────────────────────────────────────
+function openProfile() {
+  document.getElementById("p-name").value = profile.name || "";
+  document.getElementById("p-uni").value = profile.university || "UNILAG";
+  document.getElementById("p-faculty").value = profile.faculty || "Sciences";
+  document.getElementById("p-level").value = profile.level || "100 Level";
+  document.getElementById("profile-modal").classList.add("show");
+}
+function closeProfile() { document.getElementById("profile-modal").classList.remove("show"); }
+function saveProfile() {
+  profile.name = document.getElementById("p-name").value;
+  profile.university = document.getElementById("p-uni").value;
+  profile.faculty = document.getElementById("p-faculty").value;
+  profile.level = document.getElementById("p-level").value;
+  localStorage.setItem("eb_profile", JSON.stringify(profile));
+  updateHeader();
+  closeProfile();
+}
+function updateHeader() {
+  document.getElementById("header-sub").textContent = (profile.university || "All Universities") + " · " + (profile.faculty || "All Faculties");
+  const av = document.getElementById("avatar-btn");
+  av.textContent = profile.name ? profile.name[0].toUpperCase() : "👤";
+}
+
+// ── STATS ────────────────────────────────────────────────────────────────────
+function toggleStats() {
+  const bar = document.getElementById("stats-bar");
+  const btn = document.getElementById("stats-btn");
+  bar.classList.toggle("show");
+  btn.classList.toggle("on");
+}
+function renderStats() {
+  document.getElementById("s-questions").textContent = stats.questions;
+  document.getElementById("s-quizzes").textContent = stats.quizzes;
+  document.getElementById("s-summaries").textContent = stats.summaries;
+  document.getElementById("s-streak").textContent = stats.streak + "d";
+}
+function bumpStat(f) {
+  const map = {chat:"questions", quiz:"quizzes", summarize:"summaries"};
+  const k = map[f]; if(!k) return;
+  stats[k]++;
+  localStorage.setItem("eb_stats", JSON.stringify(stats));
+  renderStats();
+}
+
+// ── TABS ─────────────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.getElementById("tab-" + tab).classList.add("active");
+  const msgs = document.getElementById("messages");
+  const pq = document.getElementById("pastq-screen");
+  const inp = document.getElementById("input-area");
+  if(tab === "pastq") {
+    msgs.style.display = "none";
+    pq.classList.add("show");
+    inp.style.display = "none";
+    renderPQ("");
+  } else {
+    msgs.style.display = "flex";
+    pq.classList.remove("show");
+    inp.style.display = "block";
+    renderMessages();
+    const placeholder = tab === "quiz" ? "Give me a topic to quiz you on..." : tab === "summarize" ? "Paste your lecture notes here..." : tab === "planner" ? "Tell me your courses and exam dates..." : "Ask anything about your courses...";
+    document.getElementById("msg-input").placeholder = pidgin ? "Ask me anything... I go explain am well well 😄" : placeholder;
+  }
+}
+
+// ── MESSAGES ─────────────────────────────────────────────────────────────────
+function renderMessages() {
+  const container = document.getElementById("messages");
+  container.innerHTML = "";
+  (convs[currentTab] || []).forEach(m => appendBubble(m.role, m.content));
+  container.scrollTop = container.scrollHeight;
+}
+
+function appendBubble(role, content) {
+  const container = document.getElementById("messages");
+  const row = document.createElement("div");
+  row.className = "msg-row" + (role === "user" ? " user" : "");
+  if(role === "assistant") {
+    const icon = document.createElement("div");
+    icon.className = "bot-icon"; icon.textContent = "🎓";
+    row.appendChild(icon);
+  }
+  const bubble = document.createElement("div");
+  bubble.className = "bubble " + (role === "user" ? "user" : "bot");
+  bubble.innerHTML = content.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br/>");
+  row.appendChild(bubble);
+  container.appendChild(row);
+  container.scrollTop = container.scrollHeight;
+}
+
+function showTyping() {
+  const container = document.getElementById("messages");
+  const row = document.createElement("div");
+  row.className = "msg-row"; row.id = "typing-row";
+  const icon = document.createElement("div");
+  icon.className = "bot-icon"; icon.textContent = "🎓";
+  const bubble = document.createElement("div");
+  bubble.className = "bubble bot typing";
+  bubble.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+  row.appendChild(icon); row.appendChild(bubble);
+  container.appendChild(row);
+  container.scrollTop = container.scrollHeight;
+}
+
+function removeTyping() {
+  const t = document.getElementById("typing-row");
+  if(t) t.remove();
+}
+
+// ── GROQ API ─────────────────────────────────────────────────────────────────
+function buildSystem() {
+  const lang = pidgin
+    ? "Always respond in Nigerian Pidgin English. Use expressions like 'no worry', 'e easy', 'you sabi am', 'oya', 'na so e be'. Be warm and encouraging."
+    : "Respond in clear simple English that Nigerian university students can easily understand.";
+  const ctx = profile.faculty && profile.university
+    ? "The student studies " + profile.faculty + " at " + profile.university + ", " + profile.level + "."
+    : "";
+  const base = "You are EduBot, a smart AI study assistant for Nigerian university students. " + lang + " " + ctx + " Always be encouraging.";
+  const map = {
+    chat: base + " Explain topics clearly using bullet points and simple examples. Keep answers exam-focused.",
+    quiz: base + " Generate 3 multiple choice questions on the given topic. Format: Q[n]: [question], A) B) C) D) options, Answer: [letter], Explanation: [brief]. Evaluate answers warmly.",
+    summarize: base + " Turn lecture notes into: a one-sentence overview, key bullet points, bold important terms (**term**), and a Remember This section with 2-3 exam tips.",
+    planner: base + " Help create a realistic study schedule. Ask about courses, exam dates, and available hours. Make a day-by-day plan with breaks.",
+  };
+  return map[currentTab] || base;
+}
+
+async function callGroq(messages) {
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer " + GROQ_KEY},
+    body:JSON.stringify({
+      model:"llama3-8b-8192",
+      messages:[{role:"system", content:buildSystem()}, ...messages.map(m => ({role:m.role, content:m.content}))],
+      max_tokens:1000,
+      temperature:0.7,
+    }),
+  });
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || "Sorry, I could not respond. Please try again.";
+}
+
+async function sendMessage() {
+  const input = document.getElementById("msg-input");
+  const msg = input.value.trim();
+  if(!msg || loading) return;
+  input.value = ""; input.style.height = "auto";
+  document.getElementById("send-btn").classList.remove("active");
+
+  convs[currentTab].push({role:"user", content:msg});
+  appendBubble("user", msg);
+  showTyping(); loading = true; bumpStat(currentTab);
+
+  try {
+    const reply = await callGroq(convs[currentTab]);
+    removeTyping();
+    convs[currentTab].push({role:"assistant", content:reply});
+    appendBubble("assistant", reply);
+    localStorage.setItem("eb_conv_" + currentTab, JSON.stringify(convs[currentTab].slice(-30)));
+  } catch(e) {
+    removeTyping();
+    const err = "⚠️ Connection error. Check your internet and try again!";
+    convs[currentTab].push({role:"assistant", content:err});
+    appendBubble("assistant", err);
+  } finally { loading = false; }
+}
+
+// ── INPUT HANDLERS ────────────────────────────────────────────────────────────
+function onInput() {
+  const ta = document.getElementById("msg-input");
+  ta.style.height = "auto";
+  ta.style.height = Math.min(ta.scrollHeight, 120) + "px";
+  const btn = document.getElementById("send-btn");
+  if(ta.value.trim()) btn.classList.add("active"); else btn.classList.remove("active");
+}
+function onKey(e) { if(e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }
+
+// ── VOICE ─────────────────────────────────────────────────────────────────────
+function startVoice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR) { alert("Voice input not supported. Please use Chrome."); return; }
+  const r = new SR(); r.lang = "en-NG";
+  const btn = document.getElementById("voice-btn");
+  r.onstart = () => { btn.classList.add("listening"); document.getElementById("input-hint").textContent = "🎤 Listening... speak now"; };
+  r.onresult = e => { document.getElementById("msg-input").value = e.results[0][0].transcript; onInput(); };
+  r.onerror = r.onend = () => { btn.classList.remove("listening"); document.getElementById("input-hint").textContent = "Enter to send · 🎤 for voice input"; };
+  r.start();
+}
+
+// ── PIDGIN ────────────────────────────────────────────────────────────────────
+function togglePidgin() {
+  pidgin = !pidgin;
+  const btn = document.getElementById("pidgin-btn");
+  btn.classList.toggle("on", pidgin);
+  btn.textContent = pidgin ? "🇳🇬 Pidgin ON" : "🇳🇬 Pidgin";
+  document.getElementById("msg-input").placeholder = pidgin ? "Ask me anything... I go explain am well well 😄" : "Ask anything about your courses...";
+}
+
+// ── PAST QUESTIONS ────────────────────────────────────────────────────────────
+let pqOpen = null;
+function filterPQ() { renderPQ(document.getElementById("pq-search").value); }
+
+function renderPQ(search) {
+  const faculty = profile.faculty;
+  const chips = document.getElementById("pq-chips");
+  chips.innerHTML = "";
+  if(faculty && FACULTY_COURSES[faculty]) {
+    FACULTY_COURSES[faculty].forEach(c => {
+      const btn = document.createElement("button");
+      btn.className = "chip" + (search === c ? " active" : "");
+      btn.textContent = c;
+      btn.onclick = () => { document.getElementById("pq-search").value = search === c ? "" : c; filterPQ(); };
+      chips.appendChild(btn);
+    });
+  }
+
+  const list = document.getElementById("pq-list");
+  list.innerHTML = "";
+  const filtered = PAST_QUESTIONS.filter(q =>
+    q.course.toLowerCase().includes(search.toLowerCase()) ||
+    q.q.toLowerCase().includes(search.toLowerCase())
+  );
+
+  if(filtered.length === 0) {
+    list.innerHTML = '<div style="text-align:center;color:rgba(255,255,255,0.25);padding:40px;font-size:14px">No questions found. Try a different search.</div>';
+    return;
+  }
+
+  filtered.forEach((q, i) => {
+    const card = document.createElement("div");
+    card.className = "pq-card"; card.style.marginBottom = "8px";
+    card.innerHTML = '<div class="pq-course">' + q.course + '</div><div class="pq-q">' + q.q + '</div><div class="pq-answer" id="pqa-' + i + '"><div class="pq-ans-lbl">✅ Answer</div><div class="pq-ans-txt">' + q.a + '</div></div>';
+    card.onclick = () => {
+      const ans = document.getElementById("pqa-" + i);
+      ans.classList.toggle("show");
+    };
+    list.appendChild(card);
+  });
+}
+</script>
+</body>
+</html>
